@@ -8,6 +8,8 @@ import soundcard as sc
 from websockets.asyncio.server import serve
 
 HOST, PORT = "0.0.0.0", 8765
+HTTP_PORT = 30330
+HTML_FILE = "hyouzi.html"
 SAMPLE_RATE, FFT_SIZE, HOP_SIZE, BAND_COUNT = 48000, 4096, 2048, 64
 CLIENTS = set()
 CLIENTS_LOCK = threading.Lock()
@@ -92,14 +94,52 @@ async def handler(websocket):
         print("[web] disconnected:", websocket.remote_address)
 
 
+async def http_handler(reader, writer):
+    try:
+        request = await asyncio.wait_for(reader.read(4096), timeout=5)
+        first_line = request.split(b"\\r\\n", 1)[0].decode("ascii", "replace")
+        parts = first_line.split()
+        if len(parts) < 2 or parts[0] != "GET":
+            body = b"Method Not Allowed"
+            status = b"405 Method Not Allowed"
+        elif parts[1].split("?", 1)[0] not in ("/hyouzi.html", "/"):
+            body = b"Not Found"
+            status = b"404 Not Found"
+        else:
+            try:
+                with open(HTML_FILE, "rb") as f:
+                    body = f.read()
+                status = b"200 OK"
+            except OSError:
+                body = b"hyouzi.html が見つかりません。server.py と同じフォルダに置いてください。"
+                status = b"500 Internal Server Error"
+        header = (
+            b"HTTP/1.1 " + status + b"\\r\\n"
+            b"Content-Type: text/html; charset=utf-8\\r\\n"
+            b"Cache-Control: no-store\\r\\n"
+            b"Connection: close\\r\\n"
+            b"Content-Length: " + str(len(body)).encode() + b"\\r\\n\\r\\n"
+        )
+        writer.write(header + body)
+        await writer.drain()
+    except Exception as exc:
+        print("[http] error:", exc)
+    finally:
+        writer.close()
+        await writer.wait_closed()
+
+
 async def main():
     loop = asyncio.get_running_loop()
     threading.Thread(target=capture_audio, args=(loop,), daemon=True).start()
-    print("Onkyo Visualizer - WebSocket port", PORT)
-    print("Mac Chromeでindex.htmlを開き、WindowsのIPアドレスを入力してください。")
+    http_server = await asyncio.start_server(http_handler, HOST, HTTP_PORT)
+    print("Onkyo Visualizer")
+    print(f"Mac Chrome: http://<WindowsのIP>:{HTTP_PORT}/hyouzi.html")
+    print(f"WebSocket: ws://<WindowsのIP>:{PORT}")
     try:
         async with serve(handler, HOST, PORT, max_size=2**20):
-            await asyncio.Future()
+            async with http_server:
+                await asyncio.Future()
     finally:
         STOP.set()
 
