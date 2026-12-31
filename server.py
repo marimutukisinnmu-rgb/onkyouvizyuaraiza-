@@ -162,11 +162,21 @@ async def http_handler(reader, writer):
         )
         writer.write(header + body)
         await writer.drain()
+    except (ConnectionResetError, BrokenPipeError):
+        # ブラウザが読み込み途中で再読み込み・切断した場合は正常扱い
+        pass
+    except asyncio.TimeoutError:
+        print("[http] request timeout")
     except Exception as exc:
-        print("[http] error:", exc)
+        print(f"[http] error: {type(exc).__name__}: {exc!r}")
     finally:
         writer.close()
-        await writer.wait_closed()
+        try:
+            await writer.wait_closed()
+        except (ConnectionResetError, BrokenPipeError):
+            pass
+        except Exception as exc:
+            print(f"[http] close error: {type(exc).__name__}: {exc!r}")
 
 
 async def main():
