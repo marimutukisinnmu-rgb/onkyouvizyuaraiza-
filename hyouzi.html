@@ -43,20 +43,21 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
  addEventListener("pointermove",showUI);addEventListener("keydown",showUI);
 
  function drawAurora(t,bass,mid,treble){
-  ctx.save();ctx.globalAlpha=.80;ctx.globalCompositeOperation="screen";
+  ctx.save();ctx.globalCompositeOperation="screen";
   const layers=[
-   {y:.34,amp:.07+bass*.07,color:"rgba(95,35,255,.20)",speed:.00022},
-   {y:.50,amp:.06+mid*.07,color:"rgba(0,205,255,.20)",speed:-.00017},
-   {y:.66,amp:.05+treble*.06,color:"rgba(0,255,160,.17)",speed:.00013}
+   {y:.32,amp:.09+bass*.09,color:"rgba(120,45,255,.34)",speed:.00048,phase:0},
+   {y:.49,amp:.08+mid*.09,color:"rgba(0,220,255,.32)",speed:-.00038,phase:2},
+   {y:.67,amp:.07+treble*.08,color:"rgba(0,255,170,.28)",speed:.00031,phase:4}
   ];
   for(let j=0;j<3;j++){
-   const L=layers[j],grad=ctx.createLinearGradient(0,height*.2,0,height);
-   grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(.4,L.color);grad.addColorStop(1,"rgba(0,0,0,0)");
-   ctx.beginPath();ctx.moveTo(0,height);
-   for(let x=0;x<=width;x+=20){
+   const L=layers[j],grad=ctx.createLinearGradient(0,height*.12,0,height);
+   grad.addColorStop(0,"rgba(0,0,0,0)");grad.addColorStop(.32,L.color);grad.addColorStop(1,"rgba(0,0,0,0)");
+   ctx.globalAlpha=.9;ctx.beginPath();ctx.moveTo(0,height);
+   for(let x=0;x<=width;x+=18){
     const nx=x/Math.max(1,width);
-    const y=height*L.y+Math.sin(nx*6+t*L.speed*1000+j*2)*height*L.amp+Math.sin(nx*12-t*L.speed*500)*height*.018;
-    ctx.lineTo(x,y);
+    const wave=Math.sin(nx*7+t*L.speed*1000+L.phase)*height*L.amp
+      +Math.sin(nx*13-t*L.speed*650+L.phase)*height*.025;
+    ctx.lineTo(x,height*L.y+wave);
    }
    ctx.lineTo(width,height);ctx.closePath();ctx.fillStyle=grad;ctx.fill();
   }
@@ -66,9 +67,9 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
   ctx.save();ctx.globalAlpha=.60;ctx.globalCompositeOperation="screen";
   const count=32,gap=Math.max(2,width/count*.18),slot=width/count,barW=slot-gap;
   for(let i=0;i<count;i++){
-   const v=(levels[i*2]+levels[i*2+1])*.5,h=Math.max(2,v*height*.30);
+   const v=(levels[i*2]+levels[i*2+1])*.5,h=Math.max(2,v*height*.38);
    const x=i*slot+gap/2,y=height-h,hue=185+i/count*150;
-   ctx.fillStyle="hsla("+hue+",100%,62%,.75)";ctx.fillRect(x,y,barW,h);
+   ctx.fillStyle="hsla("+hue+",100%,68%,.95)";ctx.fillRect(x,y,barW,h);
   }
   ctx.restore();
  }
@@ -89,7 +90,15 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
   requestAnimationFrame(frame);
   // 30fps上限。高リフレッシュ画面でも描画負荷を増やさない
   if(t-lastFrame<33)return;lastFrame=t;
-  ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;ctx.fillStyle="rgba(2,3,10,.28)";ctx.fillRect(0,0,width,height);
+  ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+  ctx.fillStyle="rgba(2,3,10,.20)";ctx.fillRect(0,0,width,height);
+  // 背景色はゆっくり移動。前景の波は速く動かしてメリハリを出す
+  const bgHue=(t*.008)%360;
+  const bg=ctx.createLinearGradient(0,0,width,height);
+  bg.addColorStop(0,"hsla("+bgHue+",85%,20%,.16)");
+  bg.addColorStop(.5,"rgba(8,12,42,.08)");
+  bg.addColorStop(1,"hsla("+((bgHue+115)%360)+",90%,18%,.16)");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
   const incoming=data&&data.bands?data.bands:new Array(64).fill(0);
   for(let i=0;i<64;i++)smoothed[i]+=(incoming[i]-smoothed[i])*(incoming[i]>smoothed[i]?.12:.04);
   const bass=data?data.bass:0,mid=data?data.mid:0,treble=data?data.treble:0;
