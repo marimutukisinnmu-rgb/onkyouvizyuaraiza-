@@ -57,7 +57,7 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
  function frame(t){
   ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(2,3,10,.22)";ctx.fillRect(0,0,width,height);
   const incoming=data&&data.bands?data.bands:new Array(64).fill(0);
-  for(let i=0;i<64;i++)smoothed[i]+=(incoming[i]-smoothed[i])*(incoming[i] > smoothed[i] ? 0.48 : 0.12);
+  for(let i=0;i<64;i++)smoothed[i]+=(incoming[i]-smoothed[i])*(incoming[i] > smoothed[i] ? 0.14 : 0.045);
   const bass=data?data.bass:0,mid=data?data.mid:0,treble=data?data.treble:0;
   drawAurora(t,bass,mid,treble);drawRing(smoothed,t,bass,mid,treble);drawBars(smoothed);
   if(data){ctx.save();ctx.globalAlpha=.5;ctx.font="11px sans-serif";ctx.fillStyle="#dbeafe";ctx.fillText("BASS "+(bass*100).toFixed(0)+"  MID "+(mid*100).toFixed(0)+"  TREBLE "+(treble*100).toFixed(0),20,height-22);ctx.restore()}
