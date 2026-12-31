@@ -1,26 +1,24 @@
 # 音響ビジュアライザー
 
-Windowsの再生音声をWASAPIループバックで取得し、FFT解析したデータをLAN経由でMacのChromeへ送ります。
+Windowsの再生音声をWASAPIループバックでFFT解析し、MacのChromeへLAN配信します。
 
 ## Windows
-
-Python 3.10以降で、リポジトリ内から実行:
 
 ```powershell
 py -m pip install -r requirements.txt
 py server.py
 ```
 
-WindowsのIPアドレスは `ipconfig` で確認します。初回のファイアウォール確認ではプライベートネットワークの受信を許可してください。TCP 8765を使います。
+WindowsのIPv4アドレスを `ipconfig` で確認。Windowsファイアウォールではプライベートネットワークの受信を許可します。
 
 ## Mac
 
-1. `index.html` をMacにコピーしてChromeで開く。
-2. Windows PCのIPアドレスを入力して「接続」。
-3. Chromeを選択した状態で **F11** を押して全画面表示。
+Chromeのアドレス欄で次を開きます（IPはWindowsのIPv4アドレスに置き換え）。
 
-両方のPCを同じLAN/Wi-Fiに接続してください。初期版はLAN内利用専用です。ポートをインターネットへ公開しないでください。
+`http://<IP>:30330/hyouzi.html`
 
-## 表示
+ページ内の接続欄にも同じIPを入力して「接続」。Chromeを選択してF11で全画面表示します。
 
-FFTサイズ4096。円形スペクトラム25%、オーロラ波80%、スペクトラムバー60%。CanvasはrequestAnimationFrameで描画します。
+HTTPは30330番、音声WebSocketは8765番を使用します。両PCを同じLANに接続し、ポートをインターネットへ公開しないでください。
+
+FFTサイズ4096。円形スペクトラム25%、オーロラ波80%、スペクトラムバー60%。
