@@ -42,6 +42,41 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
  function showUI(){ui.classList.remove("hidden");lastPointer=performance.now()}
  addEventListener("pointermove",showUI);addEventListener("keydown",showUI);
 
+ // 背景用の星は固定配置。毎フレームの乱数生成を避けて軽量化
+ const stars=Array.from({length:72},(_,i)=>({
+  x:((i*137.508)%997)/997,
+  y:((i*271.337+43)%991)/991,
+  size:i%11===0?2:1,
+  phase:i*1.73
+ }));
+ function drawBackground(t){
+  const hue=(t*.008)%360;
+  const bg=ctx.createLinearGradient(0,0,width,height);
+  bg.addColorStop(0,"#080b25");
+  bg.addColorStop(.48,"#09051c");
+  bg.addColorStop(1,"#031323");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+
+  // ゆっくり漂うネビュラ状の光。ぼかしフィルターは使わない
+  ctx.globalCompositeOperation="screen";
+  const glow1=ctx.createRadialGradient(width*.22,height*.28,0,width*.22,height*.28,Math.max(width,height)*.62);
+  glow1.addColorStop(0,"hsla("+hue+",95%,55%,.16)");
+  glow1.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=glow1;ctx.fillRect(0,0,width,height);
+  const glow2=ctx.createRadialGradient(width*.82,height*.72,0,width*.82,height*.72,Math.max(width,height)*.55);
+  glow2.addColorStop(0,"hsla("+((hue+125)%360)+",95%,48%,.13)");
+  glow2.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle=glow2;ctx.fillRect(0,0,width,height);
+
+  // 小さな星のきらめき
+  for(const star of stars){
+   const twinkle=.35+.65*(.5+.5*Math.sin(t*.0012+star.phase));
+   ctx.globalAlpha=twinkle*.7;
+   ctx.fillStyle=star.size===2?"#b9eaff":"#ffffff";
+   ctx.fillRect(star.x*width,star.y*height,star.size,star.size);
+  }
+  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+ }
  function drawAurora(t,bass,mid,treble){
   ctx.save();ctx.globalCompositeOperation="screen";
   const layers=[
@@ -91,14 +126,7 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
   // 30fps上限。高リフレッシュ画面でも描画負荷を増やさない
   if(t-lastFrame<33)return;lastFrame=t;
   ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
-  ctx.fillStyle="rgba(2,3,10,.20)";ctx.fillRect(0,0,width,height);
-  // 背景色はゆっくり移動。前景の波は速く動かしてメリハリを出す
-  const bgHue=(t*.008)%360;
-  const bg=ctx.createLinearGradient(0,0,width,height);
-  bg.addColorStop(0,"hsla("+bgHue+",85%,20%,.16)");
-  bg.addColorStop(.5,"rgba(8,12,42,.08)");
-  bg.addColorStop(1,"hsla("+((bgHue+115)%360)+",90%,18%,.16)");
-  ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+  drawBackground(t);
   const incoming=data&&data.bands?data.bands:new Array(64).fill(0);
   for(let i=0;i<64;i++)smoothed[i]+=(incoming[i]-smoothed[i])*(incoming[i]>smoothed[i]?.32:.12);
   const bass=data?data.bass:0,mid=data?data.mid:0,treble=data?data.treble:0;
