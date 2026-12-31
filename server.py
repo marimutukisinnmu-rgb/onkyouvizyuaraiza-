@@ -11,6 +11,7 @@ HOST, PORT = "0.0.0.0", 8765
 HTTP_PORT = 30330
 HTML_FILE = "hyouzi.html"
 SAMPLE_RATE, FFT_SIZE, HOP_SIZE, BAND_COUNT = 48000, 4096, 2048, 64
+RECORD_BLOCKSIZE = 8192
 CLIENTS = set()
 CLIENTS_LOCK = threading.Lock()
 STOP = threading.Event()
@@ -34,6 +35,7 @@ def capture_audio(loop):
     if speaker is None:
         raise RuntimeError("Windowsの再生デバイスが見つかりません。")
     print("[audio] Loopback:", speaker.name)
+    print(f"[audio] Recorder buffer: {RECORD_BLOCKSIZE} frames")
 
     mic = sc.get_microphone(id=str(speaker.name), include_loopback=True)
     window = np.hanning(FFT_SIZE).astype(np.float32)
@@ -43,7 +45,7 @@ def capture_audio(loop):
     edges[0], edges[-1] = max(1, edges[0]), min(len(frequencies), edges[-1])
     last_send = 0.0
 
-    with mic.recorder(samplerate=SAMPLE_RATE, channels=2, blocksize=HOP_SIZE) as recorder:
+    with mic.recorder(samplerate=SAMPLE_RATE, channels=2, blocksize=RECORD_BLOCKSIZE) as recorder:
         while not STOP.is_set():
             chunk = recorder.record(numframes=HOP_SIZE)
             if chunk.ndim == 2:
