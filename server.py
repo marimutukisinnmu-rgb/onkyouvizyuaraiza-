@@ -113,7 +113,7 @@ async def http_handler(reader, writer):
                     body = f.read()
                 status = b"200 OK"
             except OSError:
-                body = b"hyouzi.html が見つかりません。server.py と同じフォルダに置いてください。"
+                body = "hyouzi.html が見つかりません。server.py と同じフォルダに置いてください。".encode("utf-8")
                 status = b"500 Internal Server Error"
         header = (
             b"HTTP/1.1 " + status + b"\r\n"
