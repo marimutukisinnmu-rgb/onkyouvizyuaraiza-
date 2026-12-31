@@ -20,7 +20,7 @@ input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#
 (() => {
  const canvas=document.getElementById("visual"),ctx=canvas.getContext("2d",{alpha:false});
  const hostInput=document.getElementById("host"),status=document.getElementById("status"),ui=document.getElementById("ui");
- let socket=null,data=null,smoothed=new Array(64).fill(0),width=0,height=0,dpr=1,lastPointer=0,lastFrame=0;
+ let socket=null,data=null,smoothed=new Array(64).fill(0),auroraBass=0,auroraMid=0,auroraTreble=0,width=0,height=0,dpr=1,lastPointer=0,lastFrame=0;
  function resize(){
   // 描画解像度を抑えて、Mac/Windows両方のGPU負荷を軽減
   dpr=Math.min(devicePixelRatio||1,1.25);
