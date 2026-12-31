@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音響ビジュアライザー</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02030a;color:#fff;font-family:Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#ui{position:fixed;z-index:5;top:18px;left:20px;right:20px;display:flex;align-items:center;gap:10px;transition:opacity .5s}
+#ui.hidden{opacity:0;pointer-events:none}input,button{font:inherit;color:#fff;background:#111827cc;border:1px solid #ffffff28;border-radius:10px;padding:10px 13px}
+input{width:min(230px,40vw)}button{cursor:pointer}#status{font-size:12px;color:#b7c6e8}#title{font-size:12px;letter-spacing:.22em;color:#cbd5e1;margin-right:auto}
+#hint{position:fixed;z-index:4;bottom:18px;left:0;right:0;text-align:center;color:#ffffff8a;font-size:12px;pointer-events:none}
+@media(max-width:650px){#title{display:none}#ui{flex-wrap:wrap}}
+</style></head>
+<body>
+<canvas id="visual"></canvas>
+<div id="ui"><span id="title">ONKYO VISUALIZER</span><input id="host" value="" placeholder="Windows PCのIPアドレス" aria-label="Windows PCのIPアドレス" spellcheck="false"><button id="connect">接続</button><span id="status">Windows側のIPアドレスを入力</span></div>
+<div id="hint">Chromeを選択して F11 で全画面表示 · マウスを動かすと操作パネルを表示</div>
+<script>
+(() => {
+ const canvas=document.getElementById("visual"),ctx=canvas.getContext("2d");
+ const hostInput=document.getElementById("host"),status=document.getElementById("status"),ui=document.getElementById("ui");
+ let socket=null,data=null,smoothed=new Array(64).fill(0),width=0,height=0,dpr=1,lastPointer=0;
+ function resize(){dpr=Math.min(devicePixelRatio||1,2);width=innerWidth;height=innerHeight;canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+ addEventListener("resize",resize);resize();
+ function connect(){
+  if(socket)socket.close();const host=hostInput.value.trim();if(!host){status.textContent="IPアドレスを入力してください";return}
+  status.textContent="接続中…";socket=new WebSocket("ws://"+host+":8765");
+  socket.onopen=()=>status.textContent="接続済み · 音声データ待機中";
+  socket.onmessage=e=>{try{const p=JSON.parse(e.data);if(p.type==="audio")data=p;if(p.type==="status")status.textContent=p.message}catch{}};
+  socket.onerror=()=>status.textContent="接続エラー · IP・ファイアウォールを確認";
+  socket.onclose=()=>status.textContent="切断されました";
+ }
+ document.getElementById("connect").addEventListener("click",connect);
+ hostInput.addEventListener("keydown",e=>{if(e.key==="Enter")connect()});
+ function showUI(){ui.classList.remove("hidden");lastPointer=performance.now()}
+ addEventListener("pointermove",showUI);addEventListener("keydown",showUI);
+ function drawAurora(t,bass,mid,treble){
+  ctx.save();ctx.globalAlpha=.80;ctx.globalCompositeOperation="screen";
+  const layers=[{y:.32,amp:.12+bass*.12,color:"rgba(95,35,255,.20)",speed:.00022},{y:.48,amp:.10+mid*.12,color:"rgba(0,205,255,.20)",speed:-.00017},{y:.65,amp:.09+treble*.10,color:"rgba(0,255,160,.17)",speed:.00013}];
+  for(let j=0;j<layers.length;j++){const L=layers[j],grad=ctx.createLinearGradient(0,height*.1,0,height);grad.addColorStop(0,"transparent");grad.addColorStop(.35,L.color);grad.addColorStop(1,"transparent");ctx.beginPath();ctx.moveTo(0,height);
+   for(let x=0;x<=width;x+=8){const nx=x/width,y=height*L.y+Math.sin(nx*7+t*L.speed*1000+j*2)*height*L.amp+Math.sin(nx*15-t*L.speed*700)*height*.035;ctx.lineTo(x,y)}
+   ctx.lineTo(width,height);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.filter="blur(28px)";ctx.strokeStyle=L.color;ctx.lineWidth=45;ctx.stroke();ctx.filter="none"}
+  ctx.restore();
+ }
+ function drawBars(levels){
+  ctx.save();ctx.globalAlpha=.60;ctx.globalCompositeOperation="screen";const count=levels.length,gap=Math.max(2,width/count*.18),barW=width/count-gap;
+  for(let i=0;i<count;i++){const v=levels[i],h=Math.max(2,v*height*.34),x=i*(width/count)+gap/2,y=height-h,hue=185+i/count*150,grad=ctx.createLinearGradient(0,y,0,height);grad.addColorStop(0,"hsla("+hue+",100%,72%,.95)");grad.addColorStop(1,"hsla("+hue+",100%,48%,.08)");ctx.fillStyle=grad;ctx.shadowColor="hsla("+hue+",100%,65%,.8)";ctx.shadowBlur=12+v*20;ctx.fillRect(x,y,barW,h)}
+  ctx.restore();
+ }
+ function drawRing(levels,t,bass,mid,treble){
+  ctx.save();ctx.globalAlpha=.25;ctx.globalCompositeOperation="screen";const cx=width/2,cy=height/2,base=Math.min(width,height)*.17,count=levels.length;
+  ctx.beginPath();for(let i=0;i<count;i++){const a=i/count*Math.PI*2-Math.PI/2,r=base+levels[i]*Math.min(width,height)*.12,x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+  ctx.closePath();const grad=ctx.createLinearGradient(cx-base,cy-base,cx+base,cy+base);grad.addColorStop(0,"hsl("+(190+bass*80)+",100%,70%)");grad.addColorStop(.5,"hsl("+(260+mid*60)+",100%,70%)");grad.addColorStop(1,"hsl("+(100+treble*70)+",100%,70%)");ctx.strokeStyle=grad;ctx.lineWidth=3;ctx.shadowColor="#77cfff";ctx.shadowBlur=28;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,cy,base*.72+Math.sin(t*.001)*3,0,Math.PI*2);ctx.strokeStyle="rgba(170,200,255,.55)";ctx.lineWidth=1;ctx.stroke();ctx.restore();
+ }
+ function frame(t){
+  ctx.globalCompositeOperation="source-over";ctx.fillStyle="rgba(2,3,10,.22)";ctx.fillRect(0,0,width,height);
+  const incoming=data&&data.bands?data.bands:new Array(64).fill(0);
+  for(let i=0;i<64;i++)smoothed[i]+=(incoming[i]-smoothed[i])*(incoming[i] > smoothed[i] ? 0.48 : 0.12);
+  const bass=data?data.bass:0,mid=data?data.mid:0,treble=data?data.treble:0;
+  drawAurora(t,bass,mid,treble);drawRing(smoothed,t,bass,mid,treble);drawBars(smoothed);
+  if(data){ctx.save();ctx.globalAlpha=.5;ctx.font="11px sans-serif";ctx.fillStyle="#dbeafe";ctx.fillText("BASS "+(bass*100).toFixed(0)+"  MID "+(mid*100).toFixed(0)+"  TREBLE "+(treble*100).toFixed(0),20,height-22);ctx.restore()}
+  if(performance.now()-lastPointer>3000)ui.classList.add("hidden");requestAnimationFrame(frame);
+ }
+ ctx.fillStyle="#02030a";ctx.fillRect(0,0,width,height);requestAnimationFrame(frame);
+})();
+</script></body></html>
