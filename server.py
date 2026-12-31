@@ -97,7 +97,7 @@ async def handler(websocket):
 async def http_handler(reader, writer):
     try:
         request = await asyncio.wait_for(reader.read(4096), timeout=5)
-        first_line = request.split(b"\\r\\n", 1)[0].decode("ascii", "replace")
+        first_line = request.split(b"\r\n", 1)[0].decode("ascii", "replace")
         parts = first_line.split()
         if len(parts) < 2 or parts[0] != "GET":
             body = b"Method Not Allowed"
@@ -114,11 +114,11 @@ async def http_handler(reader, writer):
                 body = b"hyouzi.html が見つかりません。server.py と同じフォルダに置いてください。"
                 status = b"500 Internal Server Error"
         header = (
-            b"HTTP/1.1 " + status + b"\\r\\n"
-            b"Content-Type: text/html; charset=utf-8\\r\\n"
-            b"Cache-Control: no-store\\r\\n"
-            b"Connection: close\\r\\n"
-            b"Content-Length: " + str(len(body)).encode() + b"\\r\\n\\r\\n"
+            b"HTTP/1.1 " + status + b"\r\n"
+            b"Content-Type: text/html; charset=utf-8\r\n"
+            b"Cache-Control: no-store\r\n"
+            b"Connection: close\r\n"
+            b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n"
         )
         writer.write(header + body)
         await writer.drain()
